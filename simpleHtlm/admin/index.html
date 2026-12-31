@@ -676,7 +676,7 @@
               <div style="position:absolute;right:-16px;bottom:-16px;width:90px;height:90px;background:rgba(255,255,255,0.08);border-radius:50%;"></div>
               <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;opacity:.75;margin-bottom:10px;">Total Revenue (ETB)</div>
               <div style="font-size:2rem;font-weight:800;" id="kpiRevenueETB">0 ETB</div>
-              <div style="font-size:0.78rem;opacity:.7;margin-top:4px;" id="kpiRevenueUSD">approx $0 USD</div>
+              <!-- <div style="font-size:0.78rem;opacity:.7;margin-top:4px;" id="kpiRevenueUSD">approx $0 USD</div> -->
               <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.15);font-size:0.77rem;opacity:.75;">From approved applicants</div>
             </div>
             <div class="kpi-card-new">
@@ -1822,9 +1822,14 @@
                 <h3 style="font-size:1.35rem;color:#0b1b3d;margin:0;">Staff Accounts &amp; Access Control</h3>
                 <p style="color:#64748b;font-size:0.88rem;margin:4px 0 0;">Create and manage staff logins, reset credentials, and configure granular permission toggles for each dashboard section.</p>
               </div>
-              <button type="button" id="btnAddNewStaffUser" style="background:#0b1b3d;color:#ffffff;border:none;padding:10px 22px;font-weight:700;font-size:0.9rem;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(11,27,61,0.25);transition:background 0.2s;" onmouseover="this.style.background='#1854a1'" onmouseout="this.style.background='#0b1b3d'">
-                <span style="font-size:1.1rem;line-height:1;">+</span> Add Staff Member
-              </button>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <button type="button" id="btnChangeMyPassword" style="background:#ffffff;color:#0b1b3d;border:1px solid #cbd5e1;padding:10px 18px;font-weight:700;font-size:0.9rem;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all 0.2s;" onmouseover="this.style.borderColor='#0b1b3d';this.style.background='#f8fafc'" onmouseout="this.style.borderColor='#cbd5e1';this.style.background='#ffffff'">
+                  <span style="font-size:1rem;line-height:1;">&#128273;</span> Change My Password
+                </button>
+                <button type="button" id="btnAddNewStaffUser" style="background:#0b1b3d;color:#ffffff;border:none;padding:10px 22px;font-weight:700;font-size:0.9rem;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(11,27,61,0.25);transition:background 0.2s;" onmouseover="this.style.background='#1854a1'" onmouseout="this.style.background='#0b1b3d'">
+                  <span style="font-size:1.1rem;line-height:1;">+</span> Add Staff Member
+                </button>
+              </div>
             </div>
 
             <!-- KPI Summary Cards -->
@@ -1847,7 +1852,10 @@
               <div class="kpi-card-new" style="background:#eff6ff;border:1px solid #bfdbfe;">
                 <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;color:#1d4ed8;margin-bottom:8px;">Master Super Admin</div>
                 <div style="font-size:1.05rem;font-weight:800;color:#1e3a8a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" id="kpiSuperAdminEmail">solhm1@yahoo.com</div>
-                <div style="font-size:0.78rem;color:#2563eb;margin-top:4px;">Full unrestricted privileges</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+                  <span style="font-size:0.76rem;color:#2563eb;">Full unrestricted privileges</span>
+                  <button type="button" id="btnCardChangeMyPassword" style="background:none;border:none;padding:0;font-size:0.76rem;font-weight:700;color:#1d4ed8;text-decoration:underline;cursor:pointer;white-space:nowrap;">Change Password</button>
+                </div>
               </div>
             </div>
 
@@ -2457,12 +2465,63 @@
     </div>
   </div>
 
+  <!-- CHANGE CURRENT ADMIN PASSWORD MODAL -->
+  <div class="admin-modal" id="changeAdminPasswordModal" style="z-index:99999;">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header" style="border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+        <div>
+          <h3 style="font-size:1.2rem;color:#0b1b3d;margin:0;">Change My Password</h3>
+          <div style="font-size:0.82rem;color:#64748b;margin-top:2px;">Update the login password for your currently signed-in admin account.</div>
+        </div>
+        <button type="button" class="btn-remove-file" id="closeChangePwModalBtn">&times;</button>
+      </div>
+      <form id="changeAdminPasswordForm">
+        <div class="modal-body" style="padding:22px;display:flex;flex-direction:column;gap:16px;">
+          <div id="changePwAlertBox" style="display:none;padding:10px 14px;border-radius:6px;font-size:0.84rem;font-weight:600;"></div>
+
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:10px 14px;">
+            <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:1px;color:#1d4ed8;font-weight:700;">Signed In As</div>
+            <div id="changePwAccountEmail" style="font-size:0.9rem;font-weight:700;color:#0b1b3d;margin-top:2px;word-break:break-all;">—</div>
+          </div>
+
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="myCurrentPassword">Current Password *</label>
+            <div style="display:flex;gap:6px;">
+              <input type="password" id="myCurrentPassword" class="form-input" placeholder="Enter your current password" style="flex:1;" autocomplete="current-password" required />
+              <button type="button" class="btn-sm toggle-pw-btn" data-target="myCurrentPassword" title="Show/Hide Password" style="background:#f1f5f9;border:1px solid #cbd5e1;padding:0 12px;border-radius:4px;cursor:pointer;">&#128065;</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="myNewPassword">New Password *</label>
+            <div style="display:flex;gap:6px;">
+              <input type="password" id="myNewPassword" class="form-input" placeholder="Minimum 6 characters" style="flex:1;" autocomplete="new-password" minlength="6" required />
+              <button type="button" class="btn-sm toggle-pw-btn" data-target="myNewPassword" title="Show/Hide Password" style="background:#f1f5f9;border:1px solid #cbd5e1;padding:0 12px;border-radius:4px;cursor:pointer;">&#128065;</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" for="myConfirmNewPassword">Confirm New Password *</label>
+            <div style="display:flex;gap:6px;">
+              <input type="password" id="myConfirmNewPassword" class="form-input" placeholder="Re-enter your new password" style="flex:1;" autocomplete="new-password" minlength="6" required />
+              <button type="button" class="btn-sm toggle-pw-btn" data-target="myConfirmNewPassword" title="Show/Hide Password" style="background:#f1f5f9;border:1px solid #cbd5e1;padding:0 12px;border-radius:4px;cursor:pointer;">&#128065;</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:14px 22px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-sm" id="cancelChangePwBtn" style="padding:8px 16px;background:#ffffff;border:1px solid #cbd5e1;color:#475569;font-weight:600;">Cancel</button>
+          <button type="submit" id="submitChangePwBtn" style="background:#0b1b3d;color:#ffffff;border:none;padding:9px 20px;border-radius:6px;font-weight:700;font-size:0.88rem;cursor:pointer;transition:background 0.2s;" onmouseover="this.style.background='#1854a1'" onmouseout="this.style.background='#0b1b3d'">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../js/supabase-client.js?v=20261016_slip_fix"></script>
   <script src="../js/courses-service.js?v=20261016_slip_fix"></script>
   <script src="../js/applications-service.js?v=20261016_slip_fix"></script>
-  <script src="../js/admin-service.js?v=20261016_slip_fix"></script>
+  <script src="../js/admin-service.js?v=20261231_admin_pw"></script>
   <script src="../js/cms-loader.js?v=20261016_slip_fix"></script>
   <script>
   document.addEventListener("DOMContentLoaded", () => {
@@ -5386,6 +5445,119 @@
       loadStaffUsers();
       showToast("Staff accounts list refreshed.", "success");
     });
+
+    // CURRENT ADMIN: CHANGE MY PASSWORD MODAL
+    const kpiSuperAdminEmailEl = document.getElementById("kpiSuperAdminEmail");
+    if (kpiSuperAdminEmailEl && currentAuth && !isStaffUser && currentAuth.email) {
+      kpiSuperAdminEmailEl.textContent = currentAuth.email;
+    }
+
+    const changePwModal = document.getElementById("changeAdminPasswordModal");
+    const changePwForm = document.getElementById("changeAdminPasswordForm");
+    const changePwAlert = document.getElementById("changePwAlertBox");
+    const changePwEmail = document.getElementById("changePwAccountEmail");
+    const submitChangePwBtn = document.getElementById("submitChangePwBtn");
+
+    function showChangePwAlert(msg, isSuccess = false) {
+      if (!changePwAlert) return;
+      changePwAlert.style.display = "block";
+      changePwAlert.style.background = isSuccess ? "#ecfdf5" : "#fef2f2";
+      changePwAlert.style.color = isSuccess ? "#065f46" : "#991b1b";
+      changePwAlert.style.border = isSuccess ? "1px solid #a7f3d0" : "1px solid #fecaca";
+      changePwAlert.textContent = msg;
+    }
+
+    function openChangePwModal() {
+      if (!changePwModal) return;
+      const activeAuth = window.AdminService.checkAuth();
+      if (changePwEmail) {
+        changePwEmail.textContent = (activeAuth && activeAuth.email) ? activeAuth.email : "Unknown Admin";
+      }
+      if (changePwForm) changePwForm.reset();
+      if (changePwAlert) {
+        changePwAlert.style.display = "none";
+        changePwAlert.textContent = "";
+      }
+      changePwModal.querySelectorAll("input").forEach(inp => { inp.type = "password"; });
+      changePwModal.classList.add("open");
+    }
+
+    function closeChangePwModal() {
+      if (changePwModal) changePwModal.classList.remove("open");
+    }
+
+    document.getElementById("btnChangeMyPassword")?.addEventListener("click", openChangePwModal);
+    document.getElementById("btnCardChangeMyPassword")?.addEventListener("click", openChangePwModal);
+    document.getElementById("closeChangePwModalBtn")?.addEventListener("click", closeChangePwModal);
+    document.getElementById("cancelChangePwBtn")?.addEventListener("click", closeChangePwModal);
+
+    if (changePwModal) {
+      changePwModal.querySelectorAll(".toggle-pw-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const targetId = btn.getAttribute("data-target");
+          const input = targetId ? document.getElementById(targetId) : null;
+          if (input) {
+            input.type = input.type === "password" ? "text" : "password";
+          }
+        });
+      });
+    }
+
+    if (changePwForm) {
+      changePwForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const currentPw = (document.getElementById("myCurrentPassword")?.value || "").trim();
+        const newPw = (document.getElementById("myNewPassword")?.value || "").trim();
+        const confirmPw = (document.getElementById("myConfirmNewPassword")?.value || "").trim();
+
+        if (!currentPw) {
+          showChangePwAlert("Please enter your current password.", false);
+          return;
+        }
+        if (newPw.length < 6) {
+          showChangePwAlert("New password must be at least 6 characters long.", false);
+          return;
+        }
+        if (newPw !== confirmPw) {
+          showChangePwAlert("New password and confirmation do not match.", false);
+          return;
+        }
+        if (currentPw === newPw) {
+          showChangePwAlert("New password must be different from your current password.", false);
+          return;
+        }
+
+        if (submitChangePwBtn) {
+          submitChangePwBtn.disabled = true;
+          submitChangePwBtn.textContent = "Updating...";
+        }
+        if (changePwAlert) changePwAlert.style.display = "none";
+
+        try {
+          const res = await window.AdminService.updateCurrentAdminPassword(currentPw, newPw);
+          if (res.success) {
+            showChangePwAlert(res.message || "Password updated successfully!", true);
+            showToast("Your admin password has been updated successfully!", "success");
+            if (typeof logActivity === "function") {
+              const activeAuth = window.AdminService.checkAuth();
+              logActivity("updated_own_password", "settings", activeAuth ? activeAuth.email : "Super Admin");
+            }
+            setTimeout(() => {
+              closeChangePwModal();
+            }, 900);
+          } else {
+            showChangePwAlert(res.error || "Failed to update password.", false);
+          }
+        } catch (err) {
+          showChangePwAlert("Error updating password: " + (err.message || err), false);
+        } finally {
+          if (submitChangePwBtn) {
+            submitChangePwBtn.disabled = false;
+            submitChangePwBtn.textContent = "Update Password";
+          }
+        }
+      });
+    }
 
     // RESPONSIVE CHARTS
     const chartsRow = document.getElementById("chartsRow");

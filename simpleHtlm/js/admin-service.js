@@ -1950,12 +1950,146 @@ window.AdminService = {
     if (client && client.auth) {
       try {
         const { error } = await client.auth.updateUser({ password: cleanPass });
-        if (error) return { success: false, error: error.message };
-        return { success: true, message: "Password updated successfully!" };
+        if (!error) return { success: true, message: "Password updated successfully!" };
+      } catch (_) {}
+    }
+
+    // Direct Supabase Auth REST fallback using the active JWT token
+    try {
+      const supabaseUrl = (window.AcademicDB && window.AcademicDB.SUPABASE_URL) || "https://tfmbmmtlppkzcxpndiym.supabase.co";
+      const supabaseKey = (window.AcademicDB && window.AcademicDB.SUPABASE_ANON_KEY) || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmbWJtbXRscHBremN4cG5kaXltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk3MzE3MzMsImV4cCI6MjEwNTMwNzczM30.e1EUxECJgGBRp_BpyzTNH3QwUQHzRbNXVLpRMl_mk0Y";
+      const token = await this.getValidToken();
+      if (!token || !token.includes(".")) {
+        return { success: false, error: "Your session has expired. Please sign out and sign in again." };
+      }
+      const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        method: "PUT",
+        headers: {
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ password: cleanPass })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { success: false, error: data.msg || data.message || data.error_description || "Failed to update password." };
+      }
+      return { success: true, message: "Password updated successfully!" };
+    } catch (err) {
+      return { success: false, error: err.message || "Network error updating password." };
+    }
+  },
+
+  async updateCurrentAdminPassword(currentPassword, newPassword) {
+    const cleanCurrent = (currentPassword || "").trim();
+    const cleanNew = (newPassword || "").trim();
+
+    if (!cleanCurrent) {
+      return { success: false, error: "Please enter your current password." };
+    }
+    if (!cleanNew || cleanNew.length < 6) {
+      return { success: false, error: "New password must be at least 6 characters long." };
+    }
+    if (cleanCurrent === cleanNew) {
+      return { success: false, error: "New password must be different from your current password." };
+    }
+
+    const session = this.checkAuth();
+    if (!session || !session.email) {
+      return { success: false, error: "No active admin session found. Please sign in again." };
+    }
+
+    // Staff account self-password update
+    if (session.role === "Staff") {
+      try {
+        const list = await this.getStaffUsersAsync();
+        const staff = Array.isArray(list)
+          ? list.find(s => s && ((session.id && s.id === session.id) || (s.email && s.email.toLowerCase() === session.email.toLowerCase())))
+          : null;
+        if (!staff) {
+          return { success: false, error: "Your staff account could not be found." };
+        }
+        if (String(staff.password || "").trim() !== cleanCurrent) {
+          return { success: false, error: "Current password is incorrect." };
+        }
+        await this.saveStaffUser({ ...staff, password: cleanNew });
+        return { success: true, message: "Your password has been updated successfully!" };
       } catch (err) {
-        return { success: false, error: err.message };
+        return { success: false, error: err.message || "Failed to update staff password." };
       }
     }
-    return { success: false, error: "Supabase client not initialized." };
+
+    // Super Admin account self-password update via Supabase Auth
+    const supabaseUrl = (window.AcademicDB && window.AcademicDB.SUPABASE_URL) || "https://tfmbmmtlppkzcxpndiym.supabase.co";
+    const supabaseKey = (window.AcademicDB && window.AcademicDB.SUPABASE_ANON_KEY) || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRmbWJtbXRscHBremN4cG5kaXltIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk3MzE3MzMsImV4cCI6MjEwNTMwNzczM30.e1EUxECJgGBRp_BpyzTNH3QwUQHzRbNXVLpRMl_mk0Y";
+
+    try {
+      // 1. Verify current password & obtain a fresh valid JWT access token
+      const authRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: {
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${supabaseKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: session.email,
+          password: cleanCurrent
+        })
+      });
+      const authData = await authRes.json();
+
+      if (!authRes.ok || !authData.access_token) {
+        return {
+          success: false,
+          error: "Current password is incorrect. Please check and try again."
+        };
+      }
+
+      // 2. Update the authenticated user's password via Supabase Auth REST API
+      const updateRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        method: "PUT",
+        headers: {
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${authData.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ password: cleanNew })
+      });
+      const updateData = await updateRes.json();
+
+      if (!updateRes.ok) {
+        return {
+          success: false,
+          error: updateData.msg || updateData.message || updateData.error_description || "Failed to update password in authentication server."
+        };
+      }
+
+      // 3. Persist refreshed session tokens so the admin stays signed in seamlessly
+      const updatedSession = {
+        ...session,
+        token: authData.access_token,
+        refreshToken: authData.refresh_token || session.refreshToken || "",
+        expiresAt: Date.now() + ((authData.expires_in || 3600) * 1000)
+      };
+      this._saveSession(updatedSession);
+
+      // 4. Sync Supabase SDK session in memory (best-effort)
+      const client = (window.AcademicDB && window.AcademicDB.supabase) || window.supabaseInstance;
+      if (client && client.auth && client.auth.setSession && updatedSession.refreshToken) {
+        client.auth.setSession({
+          access_token: updatedSession.token,
+          refresh_token: updatedSession.refreshToken
+        }).catch(() => {});
+      }
+
+      return { success: true, message: "Your admin password has been updated successfully!" };
+    } catch (err) {
+      return {
+        success: false,
+        error: "Unable to connect to authentication server: " + (err.message || "Network error")
+      };
+    }
   }
 };
