@@ -2762,13 +2762,14 @@
       const revETB         = acceptedPaid * feeETB;
       const pendRevETB     = (approvedForPay + paymentAudit) * feeETB;
 
-      document.getElementById("kpiTotalApps").textContent     = total;
-      document.getElementById("kpiPendingApps").textContent   = pendingDocRev;
-      document.getElementById("kpiReviewApps").textContent    = approvedForPay + paymentAudit;
-      document.getElementById("kpiApprovedApps").textContent  = acceptedPaid;
-      document.getElementById("kpiRevenueETB").textContent    = revETB.toLocaleString() + " ETB";
-      document.getElementById("kpiRevenueUSD").textContent    = "approx $" + Math.round(revETB / 58).toLocaleString() + " USD";
-      document.getElementById("kpiPendingRevenue").textContent = pendRevETB.toLocaleString() + " ETB";
+      const setKpi = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setKpi("kpiTotalApps", total);
+      setKpi("kpiPendingApps", pendingDocRev);
+      setKpi("kpiReviewApps", approvedForPay + paymentAudit);
+      setKpi("kpiApprovedApps", acceptedPaid);
+      setKpi("kpiRevenueETB", revETB.toLocaleString() + " ETB");
+      setKpi("kpiRevenueUSD", "approx $" + Math.round(revETB / 58).toLocaleString() + " USD");
+      setKpi("kpiPendingRevenue", pendRevETB.toLocaleString() + " ETB");
 
       const badge = document.getElementById("navBadgePending");
       if (badge) { const n = pendingDocRev + paymentAudit; badge.textContent = n; badge.style.display = n > 0 ? "inline-block" : "none"; }
